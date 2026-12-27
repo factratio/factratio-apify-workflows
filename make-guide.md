@@ -1,82 +1,82 @@
-# Make.com 연동 가이드 — factratio Apify Actors (1~5호)
+# Make.com integration guide — factratio Apify Actors (#1–#5)
 
-대상: Make.com에서 **Apify 공식 앱**(OAuth 또는 API 토큰 연결)으로 1~5호 Actor를 돌리고 결과를 Google Sheets / Slack / Email 등으로 보내는 단계별 가이드.
-확인 출처: `docs.apify.com/integrations/make`, `apps.make.com/apify`(Updated 27 May 2026), `www.make.com/en/integrations/apify` — 2026-12-27 확인.
+Who it's for: a step-by-step guide to running Actors #1–#5 in Make.com with the **official Apify app** (OAuth or API token connection) and sending the results to Google Sheets / Slack / Email or anywhere else.
+Sources checked: `docs.apify.com/integrations/make`, `apps.make.com/apify` (Updated 27 May 2026), `www.make.com/en/integrations/apify` — checked 2026-12-27.
 
 ---
 
-## 0. 대상 Actor 5종 (가격은 FREE 티어, 2026-12-27 Apify API 조회)
+## 0. The five Actors (FREE-tier prices, read from the Apify API on 2026-12-27)
 
-| # | Actor (`apify.com/factratio/…`) | Actor ID | 공개 상태 | 주 이벤트 | 단가 | 실행 시간(실측) |
+| # | Actor (`apify.com/factratio/…`) | Actor ID | Public status | Main event | Unit price | Runtime (measured) |
 |---|---|---|---|---|---:|---|
-| 1 | `wayback-machine-cdx-scraper` | `ecnF7C7UA1N7Rwq8L` | public · listed (v0.1.4) | `snapshot` / `snapshot-content` | $0.0020 / $0.0040 | 예시 1 URL 25행 **8.2초** |
-| 2 | `pagespeed-cwv-geo-audit` | `OcjxJSj1YXGhbAMAB` | public · listed (v0.1.5) | `audit` (URL 1개, 모바일+데스크톱 포함) | $0.0036 | 1 URL 2행 **10.4초** |
-| 3 | `ats-jobs-api` | `GY3aZbKRQ7WI5v58F` | public · Store 검색 색인 대기 (v0.2.4) | `job` | $0.0090 | 시드 148보드 전체 스캔 **~112초** · 보드 몇 개면 수초 |
-| 4 | `public-tenders-aggregator` | `iBidoLiKY78FmaCuc` | public · Store 검색 색인 대기 (v0.1.2) | `notice` | $0.0027 | 기본 실행 **8.6초** |
-| 5 | `image-converter-compressor` | `mR4OyGenxCTnLFPOy` | public · listed (v0.1.4) | `image` | $0.0018 | 아이콘 2장 4.7초 · 10MB/24MP 10장 ~12–15초(2048MB) |
-| — | 전부 공통 | — | — | `apify-actor-start` | $0.00005 | — |
+| 1 | `wayback-machine-cdx-scraper` | `ecnF7C7UA1N7Rwq8L` | public · listed (v0.1.4) | `snapshot` / `snapshot-content` | $0.0020 / $0.0040 | example 1 URL, 25 rows **8.2 s** |
+| 2 | `pagespeed-cwv-geo-audit` | `OcjxJSj1YXGhbAMAB` | public · listed (v0.1.5) | `audit` (per URL, mobile + desktop included) | $0.0036 | 1 URL, 2 rows **10.4 s** |
+| 3 | `ats-jobs-api` | `GY3aZbKRQ7WI5v58F` | public · Store search indexing pending (v0.2.4) | `job` | $0.0090 | full 148-seed-board scan **~112 s** · a few boards take seconds |
+| 4 | `public-tenders-aggregator` | `iBidoLiKY78FmaCuc` | public · Store search indexing pending (v0.1.2) | `notice` | $0.0027 | default run **8.6 s** |
+| 5 | `image-converter-compressor` | `mR4OyGenxCTnLFPOy` | public · listed (v0.1.4) | `image` | $0.0018 | 2 icons 4.7 s · 10 MB / 24 MP × 10 images ~12–15 s (2048 MB) |
+| — | shared by all | — | — | `apify-actor-start` | $0.00005 | — |
 
-> 2026-12-27 기준 5종 모두 공개(Store 페이지 HTTP 200)입니다. 3호 `ats-jobs-api`(v0.2.4 — 13 ATS · 148 검증 보드 · 자동 태그 · `closed` 감지)와 4호 `public-tenders-aggregator`(v0.1.2)는 공개 상태이지만 Store 검색 색인은 아직 대기 중(`isListed` null)이라 `search-actors` 결과에 안 보일 수 있습니다 — Actor ID 직접 입력이나 Store URL로 붙이세요. 5호는 v0.1.4(입력 **10MB / 24MP / 2048MB** 기본)입니다.
+> As of 2026-12-27 all five are public (Store pages HTTP 200). Actor #3 `ats-jobs-api` (v0.2.4 — 13 ATS · 148 verified boards · automatic tags · `closed` detection) and Actor #4 `public-tenders-aggregator` (v0.1.2) are public, but Store search indexing is still pending (`isListed` null), so they may not show up in `search-actors` results — attach them by typing the Actor ID directly or by Store URL. Actor #5 is v0.1.4 (defaults: input **10 MB / 24 MP / 2048 MB**).
 
 ---
 
-## 1. Make에서 Apify 붙이기 (공통)
+## 1. Connecting Apify in Make (common steps)
 
-### 1-1. 연결(Connection)
-- Make 캔버스 → 모듈 추가 → **Apify** 검색 → 원하는 모듈 선택 → **Create a connection**
-- 방법 A(권장): **OAuth로 연결** (브라우저 로그인 승인)
-- 방법 B: **API token** — Apify Console → Settings → API & Integrations에서 토큰 생성 → 붙여넣기
+### 1-1. Connection
+- Make canvas → Add a module → search **Apify** → pick the module you want → **Create a connection**
+- Option A (recommended): **Connect with OAuth** (approve in the browser)
+- Option B: **API token** — create a token in Apify Console → Settings → API & Integrations → paste it
 
-### 1-2. Apify 앱에 있는 모듈 (공식 문서 기준)
-| 구분 | 모듈 | 용도 |
+### 1-2. Modules in the Apify app (per official docs)
+| Type | Module | Purpose |
 |---|---|---|
-| Trigger | **Watch Actor Runs** | 지정한 Actor의 실행이 **끝나면** 시나리오 시작 (webhook) |
-| Trigger | **Watch Task Runs** | 저장된 Task 실행이 끝나면 시작 |
-| Action | **Run an Actor** | Actor 실행. 필드: Connection · Actor(ID/슬러그) · **Run synchronously** · **Input JSON** · Build · Timeout · Memory |
-| Action | **Run a Task** | 저장된 Task 실행 |
-| Action | **Make an API Call** | 내 Apify 연결로 임의 API 호출 |
-| Search | **Get Dataset Items** | 데이터셋 아이템 조회. 필드: Connection · Dataset ID · Data transformation(Clean/Simplified) · Format · Limit · Offset |
+| Trigger | **Watch Actor Runs** | Starts the scenario when a run of the chosen Actor **finishes** (webhook) |
+| Trigger | **Watch Task Runs** | Starts when a saved Task run finishes |
+| Action | **Run an Actor** | Runs an Actor. Fields: Connection · Actor (ID/slug) · **Run synchronously** · **Input JSON** · Build · Timeout · Memory |
+| Action | **Run a Task** | Runs a saved Task |
+| Action | **Make an API Call** | Calls any Apify API endpoint with your Apify connection |
+| Search | **Get Dataset Items** | Reads dataset items. Fields: Connection · Dataset ID · Data transformation (Clean/Simplified) · Format · Limit · Offset |
 
-### 1-3. 두 가지 패턴 — **동기 120초 한도**가 갈림길
-Make 앱 문서(apps.make.com/apify) 기준: **Run synchronously = Yes일 때 최대 대기 120초**. 넘으면 결과가 온전히 오지 않습니다(문서: “maximum timeout for the run is 120 seconds”).
+### 1-3. Two patterns — the **120-second synchronous limit** is the fork in the road
+Per the Make app docs (apps.make.com/apify): **with Run synchronously = Yes the maximum wait is 120 seconds**. Beyond that, results don't come back complete (docs: "maximum timeout for the run is 120 seconds").
 
-**패턴 A — 동기 (짧은 실행: 1·2호, 4호, 5호 소배치, 3호 소규모 보드)**
+**Pattern A — synchronous (short runs: Actors #1 and #2, #4, small batches on #5, small board lists on #3)**
 ```
-Schedule(일정) → Apify: Run an Actor [Run synchronously = Yes, Input JSON 붙여넣기]
+Schedule → Apify: Run an Actor [Run synchronously = Yes, paste Input JSON]
               → Apify: Get Dataset Items [Dataset ID = {{1.defaultDatasetId}}, Data transformation = Clean, Format = JSON]
-              → Google Sheets: Add a Row / Bulk Add Rows  (또는 Slack / Email / Router)
+              → Google Sheets: Add a Row / Bulk Add Rows  (or Slack / Email / Router)
 ```
-- `Get Dataset Items`의 **Dataset ID**에는 앞 모듈 `Run an Actor`가 뱉는 **`defaultDatasetId`** 변수를 매핑합니다 (`{{1.defaultDatasetId}}`).
-- `Get Dataset Items`의 **Limit** 필드는 한 사이클에 가져오는 최대 건수입니다 — 결과가 잘려 보이면 값을 올리세요(예: 500).
-- 첫 실행 후 변수 목록이 안 보이면 문서 권장대로 **시나리오를 한 번 먼저 실행**한 뒤 다시 매핑합니다.
+- In `Get Dataset Items`, map the **Dataset ID** to the **`defaultDatasetId`** variable emitted by the previous `Run an Actor` module (`{{1.defaultDatasetId}}`).
+- The **Limit** field on `Get Dataset Items` is the maximum number of items fetched per cycle — raise it if results look truncated (e.g. 500).
+- If the variable list isn't visible after the first run, run the scenario once first as the docs recommend, then map again.
 
-**패턴 B — 비동기 (긴 실행: 3호 148보드 전체, 2호 sitemap 대량, 5호 100장 이상)**
+**Pattern B — asynchronous (long runs: all 148 boards on #3, large sitemaps on #2, 100+ images on #5)**
 ```
-[시나리오 1] Schedule → Apify: Run an Actor [Run synchronously = No]   ← 시작만 하고 바로 끝
-[시나리오 2] Apify: Watch Actor Runs (Actor 선택) → Apify: Get Dataset Items → 목적지
-            (Status가 SUCCEEDED일 때만 진행하는 필터를 사이에 두는 것을 권장)
+[Scenario 1] Schedule → Apify: Run an Actor [Run synchronously = No]   ← starts the run and ends immediately
+[Scenario 2] Apify: Watch Actor Runs (pick the Actor) → Apify: Get Dataset Items → destination
+            (recommended: put a filter between them so it continues only when Status is SUCCEEDED)
 ```
-- 또는 **Apify Console의 Schedule**로 Actor를 직접 돌리고, Make는 **Watch Actor Runs**로 결과만 받아 처리 — 가장 견고한 조합.
-- `Watch Actor Runs`의 출력에서 `defaultDatasetId`를 `Get Dataset Items`에 그대로 매핑합니다.
+- Or run the Actor directly from an **Apify Console Schedule** and let Make handle only the results with **Watch Actor Runs** — the most robust combination.
+- Map `defaultDatasetId` from the `Watch Actor Runs` output straight into `Get Dataset Items`.
 
-**패턴 C — HTTP 직접 호출(선택)**
-Apify 앱 **Make an API Call** 또는 HTTP 모듈로:
+**Pattern C — direct HTTP call (optional)**
+With the Apify app's **Make an API Call** or the HTTP module:
 ```
 POST https://api.apify.com/v2/acts/<ACTOR_ID>/run-sync-get-dataset-items
-Header: Authorization: Bearer <APIFY_TOKEN>   (또는 ?token=<APIFY_TOKEN>)
+Header: Authorization: Bearer <APIFY_TOKEN>   (or ?token=<APIFY_TOKEN>)
 Content-Type: application/json
 Body: { …Input JSON… }
 ```
-응답이 데이터셋 아이템 배열입니다(300초 한도 — Apify 문서). OAuth 연결을 쓰는 경우엔 `Make an API Call`이 토큰을 따로 안 넣어도 됩니다.
-※ Make의 **동기** 한도(120초)는 패턴 A에만 적용됩니다. 패턴 B(비동기 trigger)와 Apify Console 스케줄이 긴 실행의 정답입니다.
+The response is the dataset items array (300-second limit — Apify docs). With an OAuth connection, `Make an API Call` doesn't need a token of its own.
+Note: Make's **synchronous** limit (120 s) applies only to Pattern A. Pattern B (async trigger) and Apify Console schedules are the right way to run long jobs.
 
 ---
 
-## 2. 1호 — Wayback Machine CDX (`ecnF7C7UA1N7Rwq8L`)
+## 2. Actor #1 — Wayback Machine CDX (`ecnF7C7UA1N7Rwq8L`)
 
-**권장**: 주 1회 · 패턴 A(동기). 예시 실행 8초.
+**Recommended**: once a week · Pattern A (synchronous). Example run 8 s.
 
-**Input JSON** (Run an Actor의 *Input JSON* 필드에 그대로)
+**Input JSON** (paste as-is into the *Input JSON* field of Run an Actor)
 ```json
 {
   "urls": ["https://example.com/", "https://www.wikipedia.org/"],
@@ -88,26 +88,26 @@ Body: { …Input JSON… }
   "includeContent": true
 }
 ```
-- URL마다 **내용이 다른 최신 스냅샷 3개**를 가져옵니다. `changedFromPrevious`(직전 캡처와 텍스트 비교), `textSimilarity`, `changePreview`, `contentTitle`은 **`includeContent: true`일 때만** 채워집니다.
-- 날짜 창(`fromDate`/`toDate`)을 넣지 않는 이유: 창 안에 직전 캡처가 없으면 `changedFromPrevious`가 `null`이 됩니다. 창 없이 최신 3개를 받으면 직전 캡처가 아무리 오래돼도 비교됩니다.
-- `fromDate`를 넣고 싶으면 예: `"fromDate": "{{formatDate(addDays(now; -14); \"YYYY-MM-DD\")}}"` (Make 표현식 — 오늘−14일). 따옴표가 헷갈리면 고정 날짜 문자열로 먼저 테스트.
+- For each URL it fetches the **3 latest snapshots with different content**. `changedFromPrevious` (text comparison against the previous capture), `textSimilarity`, `changePreview` and `contentTitle` are filled **only when `includeContent: true`**.
+- Why there is no date window (`fromDate`/`toDate`): if there is no previous capture inside the window, `changedFromPrevious` becomes `null`. Fetching the latest 3 without a window compares against the previous capture no matter how old it is.
+- If you do want `fromDate`, e.g. `"fromDate": "{{formatDate(addDays(now; -14); \"YYYY-MM-DD\")}}"` (Make expression — today − 14 days). If the quotes get confusing, test with a fixed date string first.
 
-**매핑할 출력 필드**: `url`, `capturedAt`, `contentTitle`, `changedFromPrevious`, `textSimilarity`, `addedChars`, `removedChars`, `changePreview`, `archiveUrl`, `statusCode`
-**필터 예시**: `changedFromPrevious = true` AND `capturedAt >= addDays(now; -7)` → Slack/Sheets로. (없으면 알림 없음)
+**Output fields to map**: `url`, `capturedAt`, `contentTitle`, `changedFromPrevious`, `textSimilarity`, `addedChars`, `removedChars`, `changePreview`, `archiveUrl`, `statusCode`
+**Example filter**: `changedFromPrevious = true` AND `capturedAt >= addDays(now; -7)` → Slack/Sheets. (If nothing matches, no alert.)
 
-**스케줄·비용**: 주 1회.
-| 설정 | 최대 스냅샷/주 | 비용(주) | 월 환산(×4.33) |
+**Schedule · cost**: once a week.
+| Setup | Max snapshots/week | Cost (week) | Monthly (×4.33) |
 |---|---:|---:|---:|
-| URL 5개 · limit 3 · includeContent **on** | 15 | 15 × ($0.0020+$0.0040) = **$0.09** | **≈ $0.39** |
-| URL 5개 · limit 3 · includeContent **off** | 15 | 15 × $0.0020 = $0.03 | ≈ $0.13 |
-| README 실측: 1 URL 25행(메타만) | 25 | $0.05 | — |
-> 변경 없는 페이지는 보통 1스냅샷만 나오므로(URL당 $0.006/주) 상한보다 적습니다. 0행 실행은 $0(+start $0.00005).
+| 5 URLs · limit 3 · includeContent **on** | 15 | 15 × ($0.0020+$0.0040) = **$0.09** | **≈ $0.39** |
+| 5 URLs · limit 3 · includeContent **off** | 15 | 15 × $0.0020 = $0.03 | ≈ $0.13 |
+| Measured in the Actor README: 1 URL, 25 rows (metadata only) | 25 | $0.05 | — |
+> Unchanged pages usually yield only 1 snapshot ($0.006 per URL per week), so actual cost stays below the ceiling. A 0-row run costs $0 (+ start $0.00005).
 
 ---
 
-## 3. 2호 — PageSpeed + CrUX + GEO Audit (`OcjxJSj1YXGhbAMAB`)
+## 3. Actor #2 — PageSpeed + CrUX + GEO Audit (`OcjxJSj1YXGhbAMAB`)
 
-**권장**: 주 1회 · 패턴 A. URL 1개 10.4초(2행) 기준.
+**Recommended**: once a week · Pattern A. Based on 1 URL in 10.4 s (2 rows).
 
 **Input JSON**
 ```json
@@ -122,29 +122,29 @@ Body: { …Input JSON… }
   "concurrency": 4
 }
 ```
-- sitemap 일괄: `"sitemapUrl": "https://example.com/sitemap.xml"` + `"maxUrls": 25`, `"strategy": ["mobile"]`(시간 절약).
-- `newOnly: true`로 두면 이전 실행(키-값 스토어) 대비 **바뀐 URL만** 과금·반환 — 주간 모니터에 유리(단, 첫 실행은 전체 과금). Make에서 `newOnly: true` + 변동 없음이면 0행 → 다음 모듈이 안 돎.
-- CrUX는 Google API 키가 Actor 환경변수에 붙어 있지 않으면 `crux.status: api_key_required`로 남고 PSI 폴백을 씁니다(GEO 감사는 키 없이도 동작).
+- Sitemap batch: `"sitemapUrl": "https://example.com/sitemap.xml"` + `"maxUrls": 25`, `"strategy": ["mobile"]` (saves time).
+- With `newOnly: true`, only URLs that **changed** since the previous run (key-value store) are charged and returned — good for a weekly monitor (the first run, however, is charged in full). In Make, `newOnly: true` with no changes yields 0 rows → the next module doesn't run.
+- CrUX is left as `crux.status: api_key_required` unless a Google API key is attached to the Actor's environment, and the PSI fallback is used (the GEO audit works without a key).
 
-**매핑할 출력 필드 (행 = URL × strategy)**: `url`, `strategy`, `auditedAt`, `psiStatus`, `scores.performance`, `scores.accessibility`, `scores.bestPractices`, `scores.seo`, `lab.lcpMs`, `lab.cls`, `lab.tbtMs`, `crux.overallRating`, `crux.lcpP75Ms`, `geo.score`, `geo.grade`, `geo.robots.blockedBots`, `geo.llmsTxt.exists`, `topIssues`, `diff.changed`, `diff.scoreDelta`, `billing.charged`
+**Output fields to map (row = URL × strategy)**: `url`, `strategy`, `auditedAt`, `psiStatus`, `scores.performance`, `scores.accessibility`, `scores.bestPractices`, `scores.seo`, `lab.lcpMs`, `lab.cls`, `lab.tbtMs`, `crux.overallRating`, `crux.lcpP75Ms`, `geo.score`, `geo.grade`, `geo.robots.blockedBots`, `geo.llmsTxt.exists`, `topIssues`, `diff.changed`, `diff.scoreDelta`, `billing.charged`
 
-**스케줄·비용** — URL 1개 = `audit` 1건 **$0.0036** (모바일+데스크톱 1과금).
-| 스케줄 | URL 수 | 비용/회 | 월 환산 |
+**Schedule · cost** — one URL = one `audit` **$0.0036** (mobile + desktop is a single charge).
+| Schedule | URLs | Cost/run | Monthly |
 |---|---:|---:|---:|
-| 주 1회 | 10 | $0.036 | **≈ $0.16** |
-| 주 1회 | 50 | $0.18 | ≈ $0.78 |
-| 매일 | 10 | $0.036 | ≈ $1.08 |
-| 매일 | 50 | $0.18 | ≈ $5.40 |
-- PageSpeed가 실패한 행(GEO만 나온 행)은 $0.
-- **동기(120초) 한도 주의**: 1 URL ≈ 5–10초. `concurrency: 4` 기준 대략 URL 10–15개까지가 패턴 A 안전선, 그 이상(sitemap 25+)은 패턴 B(비동기)로. Make 실행을 돌려 실제 소요를 보고 판단하세요.
+| Weekly | 10 | $0.036 | **≈ $0.16** |
+| Weekly | 50 | $0.18 | ≈ $0.78 |
+| Daily | 10 | $0.036 | ≈ $1.08 |
+| Daily | 50 | $0.18 | ≈ $5.40 |
+- Rows where PageSpeed failed (GEO-only rows) are $0.
+- **Synchronous (120 s) limit caution**: 1 URL ≈ 5–10 s. With `concurrency: 4`, about 10–15 URLs is the safe range for Pattern A; anything larger (sitemap 25+) should use Pattern B (async). Run the Make scenario to see actual timing and decide.
 
 ---
 
-## 4. 3호 — ATS Jobs API (`GY3aZbKRQ7WI5v58F`, v0.2.4)
+## 4. Actor #3 — ATS Jobs API (`GY3aZbKRQ7WI5v58F`, v0.2.4)
 
-**권장**: 매일 · `deltaOnly: true`. 보드를 좁히면 패턴 A, 시드 148보드 전체는 **패턴 B(비동기)**.
+**Recommended**: daily · `deltaOnly: true`. With a narrow board list use Pattern A; all 148 seed boards use **Pattern B (async)**.
 
-**Input JSON (좁힌 버전 — 동기 OK)**
+**Input JSON (narrow version — synchronous OK)**
 ```json
 {
   "useDefaultSeeds": false,
@@ -160,7 +160,7 @@ Body: { …Input JSON… }
   "maxConcurrency": 4
 }
 ```
-**Input JSON (전체 시드 — 비동기 권장)**
+**Input JSON (all seeds — async recommended)**
 ```json
 {
   "useDefaultSeeds": true,
@@ -173,26 +173,26 @@ Body: { …Input JSON… }
   "maxConcurrency": 4
 }
 ```
-- `stateStoreName`은 델타 상태(전달한 `jobKey`·보드 스냅샷)를 담는 named key-value store — 매 실행 같은 이름, 모니터별로 다른 이름. 처음부터 다시 받으려면 `resetState: true` 1회.
-- `changeStatus`는 `new` / `updated` / (`includeClosed: true`일 때) `closed`. `deltaOnly`에서는 **new·updated만 전달되고 과금**, 변동 없는 공고는 $0.
-- **첫 실행 주의**: 첫 실행은 전부 new → `maxItems`만큼 과금(50건 = **$0.45**). `titleInclude`로 좁히거나 `maxItems: 25`로 시작하세요.
+- `stateStoreName` is a named key-value store that holds the delta state (delivered `jobKey`s and board snapshots) — the same name on every run, and a different name per monitor. To start over from scratch, set `resetState: true` once.
+- `changeStatus` is `new` / `updated` / (`closed` when `includeClosed: true`). In `deltaOnly` mode only **new and updated** are delivered and charged; unchanged postings are $0.
+- **First-run caution**: the first run is all new → charged for up to `maxItems` (50 items = **$0.45**). Narrow it with `titleInclude`, or start with `maxItems: 25`.
 
-**매핑할 출력 필드**: `jobKey`, `changeStatus`, `title`, `company`, `ats`, `location`, `remote`, `seniority`, `salaryMin`, `salaryMax`, `salaryCurrency`, `salaryPeriod`, `salaryAnnualMin`, `salaryAnnualMax`, `salaryText`, `techTags`, `applyUrl`, `publishedAt`
+**Output fields to map**: `jobKey`, `changeStatus`, `title`, `company`, `ats`, `location`, `remote`, `seniority`, `salaryMin`, `salaryMax`, `salaryCurrency`, `salaryPeriod`, `salaryAnnualMin`, `salaryAnnualMax`, `salaryText`, `techTags`, `applyUrl`, `publishedAt`
 
-**스케줄·비용** — `job` 1건 **$0.0090**.
-| 시나리오 | 새 공고/일 | 비용/일 | 월 환산 |
+**Schedule · cost** — one `job` **$0.0090**.
+| Scenario | New postings/day | Cost/day | Monthly |
 |---|---:|---:|---:|
-| 첫 실행(시드 148 · maxItems 50) | 50 | $0.45 | (1회성) |
-| 매일 · 좁힌 필터(보드 3–5개 + `titleInclude: ["engineer"]`) | 5 | $0.045 | ≈ $1.35 |
-| 매일 · 전체 시드 + engineer 필터 | 30 | $0.27 | ≈ $8.10 |
-| 변동 없는 날 | 0 | ~$0 (+start) | — |
-- 시드 148보드 전체 스캔은 실측 ~112초 — Make 동기 120초에 아슬아슬합니다. 전체 시드는 **패턴 B**(Make에서 `Run synchronously = No` + `Watch Actor Runs`, 또는 Apify Console Schedule)로 돌리세요. 좁힌 보드는 수초 안에 끝나 패턴 A OK.
+| First run (148 seeds · maxItems 50) | 50 | $0.45 | (one-time) |
+| Daily · narrow filter (3–5 boards + `titleInclude: ["engineer"]`) | 5 | $0.045 | ≈ $1.35 |
+| Daily · all seeds + engineer filter | 30 | $0.27 | ≈ $8.10 |
+| A day with no changes | 0 | ~$0 (+ start) | — |
+- A full 148-seed-board scan measures ~112 s — uncomfortably close to Make's 120 s synchronous limit. Run the full seed set with **Pattern B** (`Run synchronously = No` + `Watch Actor Runs` in Make, or an Apify Console Schedule). A narrow board list finishes in seconds and is fine with Pattern A.
 
 ---
 
-## 5. 4호 — Government Tenders Aggregator (`iBidoLiKY78FmaCuc`)
+## 5. Actor #4 — Government Tenders Aggregator (`iBidoLiKY78FmaCuc`)
 
-**권장**: 매일 · `deltaOnly: true` · 패턴 A(기본 실행 8.6초 실측). Store 페이지 공개(2026-12-27) · Store 검색 색인 대기(`isListed` null) — Actor ID를 직접 입력하세요.
+**Recommended**: daily · `deltaOnly: true` · Pattern A (default run measured at 8.6 s). Store page is public (2026-12-27) · Store search indexing pending (`isListed` null) — type the Actor ID directly.
 
 **Input JSON**
 ```json
@@ -208,27 +208,27 @@ Body: { …Input JSON… }
   "maxItems": 50
 }
 ```
-- `keywords`는 "하나라도 일치"(대소문자 무시). TED는 공식 전문검색(언어 무관), SAM·UK는 부분 문자열/공식 키워드.
-- `countries`는 ISO alpha-2/alpha-3 또는 `EU`(27개국). `UK`는 `GB` 별칭.
-- `opportunitiesOnly: true`가 입찰 가능한 공고만 남깁니다(수주·낙찰 공고 제외).
-- `deltaOnly: true` → `stateStoreName`에 기억된 `source:noticeId` 키 기준으로 새/변경(`isNew`/`updated`)만 전달, 변동 없는 공고 $0. `webhookUrl`/`webhookSecret`을 넣으면 Actor가 요약을 직접 POST하기도 합니다(선택).
+- `keywords` matches when **any** keyword matches (case-insensitive). TED uses its official full-text search (language-independent); SAM and UK use substring / official keyword matching.
+- `countries` takes ISO alpha-2/alpha-3 or `EU` (27 countries). `UK` is an alias for `GB`.
+- `opportunitiesOnly: true` keeps only notices open for bidding (award and contract notices excluded).
+- `deltaOnly: true` → compares against the `source:noticeId` keys remembered in `stateStoreName` and delivers only new/changed notices (`isNew`/`updated`); unchanged notices are $0. If you set `webhookUrl`/`webhookSecret`, the Actor can also POST a summary itself (optional).
 
-**매핑할 출력 필드**: `source`, `noticeId`, `title`, `buyer`, `country`, `type`, `noticeType`, `postedDate`, `deadline`, `value`, `valueHigh`, `currency`, `codes.naics`, `codes.cpv`, `contactEmail`, `url`, `isNew`, `updated`
+**Output fields to map**: `source`, `noticeId`, `title`, `buyer`, `country`, `type`, `noticeType`, `postedDate`, `deadline`, `value`, `valueHigh`, `currency`, `codes.naics`, `codes.cpv`, `contactEmail`, `url`, `isNew`, `updated`
 
-**스케줄·비용** — `notice` 1건 **$0.0027**.
-| 시나리오 | 공고/일 | 비용/일 | 월 환산 |
+**Schedule · cost** — one `notice` **$0.0027**.
+| Scenario | Notices/day | Cost/day | Monthly |
 |---|---:|---:|---:|
-| 첫 실행 · 7일 창 · 키워드 "cleaning"(README 실측 427건) | 427(1회성) | $1.15 | — |
-| 매일 delta · 키워드 좁힘 · `maxItems 50` 상한 | ≤ 50 | ≤ $0.135 | **≤ ≈ $4.05** |
-| 매일 delta · 신규 10건 | 10 | $0.027 | ≈ $0.81 |
-| 변동 없는 날 | 0 | ~$0 (+start) | — |
-- 첫 실행 비용이 크니 **`postedWithinDays: 2` + `maxItems: 50`**으로 시작해 하루치만 받고, 그다음 날부터 delta로 이어가세요.
+| First run · 7-day window · keyword "cleaning" (measured in the Actor README: 427 notices) | 427 (one-time) | $1.15 | — |
+| Daily delta · narrowed keywords · `maxItems 50` cap | ≤ 50 | ≤ $0.135 | **≤ ≈ $4.05** |
+| Daily delta · 10 new notices | 10 | $0.027 | ≈ $0.81 |
+| A day with no changes | 0 | ~$0 (+ start) | — |
+- The first run is expensive, so start with **`postedWithinDays: 2` + `maxItems: 50`** to get a single day's worth, then continue with delta from the next day.
 
 ---
 
-## 6. 5호 — Image Converter & Compressor (`mR4OyGenxCTnLFPOy`)
+## 6. Actor #5 — Image Converter & Compressor (`mR4OyGenxCTnLFPOy`)
 
-**권장**: 대량 배치는 패턴 B, 소배치(≤ 50장)는 패턴 A. v0.1.4 기본값: **입력 최대 10MB(하드 캡 12MB) · 최대 24MP · 실행 메모리 2048MB**.
+**Recommended**: Pattern B for large batches, Pattern A for small batches (≤ 50 images). v0.1.4 defaults: **input up to 10 MB (hard cap 12 MB) · max 24 MP · run memory 2048 MB**.
 
 **Input JSON**
 ```json
@@ -247,30 +247,30 @@ Body: { …Input JSON… }
   "maxImages": 50
 }
 ```
-- `imageUrl`(단일 URL 문자열)로 1장만 넣어도 됩니다. `maxWidth`/`maxHeight` 0 = 제한 없음, `fit` `cover`/`contain`/`fill`은 가로·세로 둘 다 > 0이어야 함.
-- 초대형 이미지는 `TOO_LARGE`(10MB 초과) / `TOO_MANY_PIXELS`(24MP 초과)로 거부되며 **과금되지 않음**.
-- `createZip: true` → 변환 파일 전체가 키-값 스토어 레코드 **`images.zip`**에 묶입니다(실행 Output 탭 / `defaultKeyValueStoreId`). Make에서 ZIP 파일을 자동으로 받으려면 HTTP 모듈로 `GET https://api.apify.com/v2/key-value-stores/{{defaultKeyValueStoreId}}/records/images.zip?token=…`(Parse response = No, Redirect 따라가기)을 붙이세요. 아이콘·개별 파일은 각 행의 `outputUrl`로도 받을 수 있습니다.
+- You can also pass a single image with `imageUrl` (a single URL string). `maxWidth`/`maxHeight` 0 = no limit; `fit` `cover`/`contain`/`fill` requires both width and height > 0.
+- Oversized images are rejected as `TOO_LARGE` (over 10 MB) / `TOO_MANY_PIXELS` (over 24 MP) and are **not charged**.
+- `createZip: true` → all converted files are bundled into the key-value store record **`images.zip`** (run Output tab / `defaultKeyValueStoreId`). To download the ZIP automatically in Make, add an HTTP module: `GET https://api.apify.com/v2/key-value-stores/{{defaultKeyValueStoreId}}/records/images.zip?token=…` (Parse response = No, follow redirects). Icons and individual files can also be fetched from each row's `outputUrl`.
 
-**매핑할 출력 필드 (행 = 입력 URL 1개)**: `inputUrl`, `status`, `errorType`, `sourceFormat`, `sourceBytes`, `sourceWidth`, `sourceHeight`, `outputFormat`, `outputBytes`, `outputWidth`, `outputHeight`, `savingsBytes`, `savingsPercent`, `hadExif`, `hadGps`, `exifRemoved`, `outputKey`, `outputUrl`, `billable`
+**Output fields to map (row = 1 input URL)**: `inputUrl`, `status`, `errorType`, `sourceFormat`, `sourceBytes`, `sourceWidth`, `sourceHeight`, `outputFormat`, `outputBytes`, `outputWidth`, `outputHeight`, `savingsBytes`, `savingsPercent`, `hadExif`, `hadGps`, `exifRemoved`, `outputKey`, `outputUrl`, `billable`
 
-**스케줄·비용** — `image` 1건 **$0.0018** (실패·URL 차단·용량 초과는 $0).
-| 배치 | 비용 | 비고 |
+**Schedule · cost** — one `image` **$0.0018** (failures, blocked URLs and oversized files are $0).
+| Batch | Cost | Note |
 |---|---:|---|
-| 50장 | $0.09 | 동기 가능(소형~중형 이미지) |
-| 100장 | $0.18 | 10MB/24MP면 ~150초 → **비동기**로 |
-| 1,000장 | $1.80 | 기본 `maxImages: 100` 단위로 여러 번 나눠 실행 (1회 600초 timeout 주의) |
-- 실측: 10MB·24MP 10장(2048MB) 정상 12–15초(드물게 94초). **대량은 패턴 B**, 소배치는 패턴 A.
-- `maxImages` 기본 100, 최대 1,000. Make의 Memory 필드는 비워 두면 Actor 기본(2048MB)을 씁니다 — 낮추지 마세요(24MP 배치는 512MB에서 OOM).
+| 50 images | $0.09 | synchronous is fine (small–medium images) |
+| 100 images | $0.18 | ~150 s at 10 MB / 24 MP → use **async** |
+| 1,000 images | $1.80 | split into runs of the default `maxImages: 100` (watch the 600 s per-run timeout) |
+- Measured: 10 images at 10 MB / 24 MP (2048 MB) take 12–15 s normally (occasionally 94 s). **Large batches: Pattern B**; small batches: Pattern A.
+- `maxImages` defaults to 100, max 1,000. If you leave Make's Memory field empty, the Actor default (2048 MB) is used — don't lower it (a 24 MP batch runs out of memory at 512 MB).
 
 ---
 
-## 7. 공통 체크리스트
+## 7. General checklist
 
-- [ ] Apify 연결(OAuth 또는 API 토큰)을 만들었는가
-- [ ] `Run an Actor`의 **Actor** 필드에 Actor ID(예: `ecnF7C7UA1N7Rwq8L`) 또는 슬러그를 넣었는가 — 이름이 안 보이면 ID를 직접 입력
-- [ ] `Run synchronously = Yes`면 120초 안에 끝나는 입력인가(위 표의 "권장 패턴" 확인)
-- [ ] `Get Dataset Items`에 `defaultDatasetId`를 매핑했는가 · Format = JSON · Data transformation = Clean
-- [ ] `deltaOnly` Actor(3·4호)는 **같은 `stateStoreName`**을 매번 써야 하는가 (새 이름 = 처음부터 다시 받음)
-- [ ] 알림 전에 필터(`changedFromPrevious`, `changeStatus`, `isNew`)로 0건 실행을 걸러내는가
-- [ ] 각 시나리오 첫 실행은 **소량**(limit·maxItems 낮게)으로 돌려 비용·시간 확인
-- [ ] 월 비용: Apify Console → Billing에서 실제 사용량 확인 (위 표는 FREE 티어 단가 기준 상한 추정)
+- [ ] An Apify connection (OAuth or API token) is created
+- [ ] The **Actor** field of `Run an Actor` holds the Actor ID (e.g. `ecnF7C7UA1N7Rwq8L`) or slug — if the name doesn't show up, type the ID directly
+- [ ] If `Run synchronously = Yes`, the input finishes within 120 seconds (see the "recommended pattern" above)
+- [ ] `Get Dataset Items` is mapped to `defaultDatasetId` · Format = JSON · Data transformation = Clean
+- [ ] The `deltaOnly` Actors (#3 and #4) use the **same `stateStoreName`** every time (a new name means starting from scratch)
+- [ ] A filter (`changedFromPrevious`, `changeStatus`, `isNew`) drops 0-item runs before any alert
+- [ ] The first run of each scenario uses a **small** input (low limit / maxItems) to check cost and timing
+- [ ] Monthly cost: check actual usage in Apify Console → Billing (the tables above are upper-bound estimates at FREE-tier prices)

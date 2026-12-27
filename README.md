@@ -15,11 +15,11 @@ n8n/
   01-wayback-change-monitor.json   weekly  → latest 3 unique-content Wayback snapshots → alert when the text changed this week (Slack / Gmail)
   02-psi-geo-weekly-audit.json     weekly  → PageSpeed + CrUX + GEO audit → Google Sheets → Slack summary
   03-ats-new-jobs-alert.json       daily   → ATS Jobs API (deltaOnly) → new job postings → Slack + webhook
-  README.md                        import steps, placeholders, input-field cross-check, troubleshooting (Korean)
-make-guide.md                      step-by-step Make.com setup with the official Apify app modules (Korean)
+  README.md                        import steps, placeholders, input-field cross-check, troubleshooting
+make-guide.md                      step-by-step Make.com setup with the official Apify app modules
 mcp-configs/
-  README.md                        per-client file paths, auth, cost notes (Korean)
-  prompts.md                       five ready-to-use agent prompts, one per Actor (Korean)
+  README.md                        per-client file paths, auth, cost notes
+  prompts.md                       five ready-to-use agent prompts, one per Actor
   generic-remote.json              remote MCP (Streamable HTTP) + OAuth
   remote-bearer-token.json         remote MCP + Authorization: Bearer <APIFY_TOKEN>
   cursor.json                      Cursor (~/.cursor/mcp.json) — OAuth
@@ -29,7 +29,7 @@ mcp-configs/
   local-stdio.json                 local stdio config for any npx-capable client
 ```
 
-The workflow JSON, config files and commands work as-is. The four per-channel guides (`n8n/README.md`, `make-guide.md`, `mcp-configs/README.md`, `mcp-configs/prompts.md`) are written in Korean — everything you need for a first run is also on this page.
+The workflow JSON, config files and commands work as-is. The four per-channel guides (`n8n/README.md`, `make-guide.md`, `mcp-configs/README.md`, `mcp-configs/prompts.md`) go into full detail — everything you need for a first run is also on this page.
 
 Each workflow file is complete — in n8n: **Workflows → ⋯ → Import from File…** (or copy the JSON and paste it on the canvas). All three import as `active: false`; run one manually with a small input first.
 
@@ -91,7 +91,7 @@ Import: **Workflows → ⋯ → Import from File…** Each workflow is a complet
 | `<YOUR_GOOGLE_SHEET_ID>` | workflow 02 Google Sheets node `documentId` | spreadsheet ID; the tab is named `PageSpeed GEO` — the 21 header names must match exactly |
 | `<YOUR_WEBHOOK_URL>` | workflow 03 webhook POST node | your endpoint (or delete the node) |
 
-Details — field-by-field cross-check against each Actor's input schema, the n8n community node alternative (`@apify/n8n-nodes-apify`), troubleshooting and the exact Sheet columns — are in [`n8n/README.md`](n8n/README.md) (Korean).
+Details — field-by-field cross-check against each Actor's input schema, the n8n community node alternative (`@apify/n8n-nodes-apify`), troubleshooting and the exact Sheet columns — are in [`n8n/README.md`](n8n/README.md).
 
 ## Quick start — curl
 
