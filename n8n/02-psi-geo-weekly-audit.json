@@ -1,0 +1,238 @@
+{
+  "name": "02 · PageSpeed + GEO weekly audit",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 02 · PageSpeed + GEO weekly audit\n\n1. Edit the `urls` array in **Apify – PageSpeed + GEO audit** (prefilled: example.com). For bulk audits add `sitemapUrl` and raise `maxUrls`.\n2. Replace `<APIFY_API_TOKEN>` with your Apify API token.\n3. Connect **Google Sheets** (pick your credential, sheet ID and the sheet tab name) — the header row must contain the column names emitted by **Shape audit rows**: date, url, strategy, psi_status, performance, accessibility, best_practices, seo, lcp_ms, cls, tbt_ms, crux_rating, crux_lcp_p75_ms, geo_score, geo_grade, ai_bots_blocked, llms_txt, top_issues, changed, performance_delta, charged.\n4. Paste your Slack Incoming Webhook URL into **Slack report**.\n\n**How it works** — every Monday 08:00 it audits each URL for mobile + desktop (one `audit` event per URL, both strategies included), appends the rows to Google Sheets, then posts one Slack summary.\n\n**Cost** — $0.0036 per URL (PageSpeed + CrUX + GEO + diff in one event). 10 URLs = **$0.036 per week**; 50 URLs = $0.18. PageSpeed-failed rows are not charged. 1 URL takes ~5-10 s; keep `maxUrls` <= 20 for the 300 s sync limit.\n",
+        "height": 420,
+        "width": 600
+      },
+      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
+      "name": "Sticky – Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "811422d7-4ebf-5d0e-8f4b-0cd7131ba678",
+      "name": "Weekly trigger – Mon 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/OcjxJSj1YXGhbAMAB/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "<APIFY_API_TOKEN>"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: ['https://example.com/'], strategy: ['mobile', 'desktop'], includeCrUX: true, includeGeo: true, newOnly: false, maxUrls: 20, maxChargeUsd: 1, concurrency: 4 }) }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "5e24e1b1-d3f7-5ce4-915d-f2e370d255fe",
+      "name": "Apify – PageSpeed + GEO audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flattens one PageSpeed + GEO row per URL x strategy into spreadsheet-friendly columns.\n// Column names below = header row of the Google Sheet (\"PageSpeed GEO\").\nconst rows = $input.all()\n  .map(function (i) { return i.json; })\n  .filter(function (r) { return r && r.url; });\n\nfunction num(v) { return (v === null || v === undefined) ? '' : v; }\n\nconst out = rows.map(function (r) {\n  const s = r.scores || {};\n  const lab = r.lab || {};\n  const crux = r.crux || {};\n  const geo = r.geo || {};\n  const diff = r.diff || {};\n  const robots = geo.robots || {};\n  const blocked = Array.isArray(robots.blockedBots) ? robots.blockedBots.join(', ') : '';\n  const issues = Array.isArray(r.topIssues)\n    ? r.topIssues.slice(0, 5).map(function (x) { return x.title || x.id; }).join(' | ')\n    : '';\n  return {\n    json: {\n      date: String(r.auditedAt || new Date().toISOString()).slice(0, 10),\n      url: r.url,\n      strategy: r.strategy || '',\n      psi_status: r.psiStatus || '',\n      performance: num(s.performance),\n      accessibility: num(s.accessibility),\n      best_practices: num(s.bestPractices),\n      seo: num(s.seo),\n      lcp_ms: num(lab.lcpMs),\n      cls: num(lab.cls),\n      tbt_ms: num(lab.tbtMs),\n      crux_rating: crux.overallRating || '',\n      crux_lcp_p75_ms: num(crux.lcpP75Ms),\n      geo_score: num(geo.score),\n      geo_grade: geo.grade || '',\n      ai_bots_blocked: blocked,\n      llms_txt: (geo.llmsTxt && geo.llmsTxt.exists) ? 'yes' : 'no',\n      top_issues: issues,\n      changed: diff.changed === true ? 'yes' : 'no',\n      performance_delta: num(diff.scoreDelta),\n      charged: (r.billing && r.billing.charged === true) ? 'yes' : 'no'\n    }\n  };\n});\n\nif (out.length === 0) {\n  return [];\n}\nreturn out;"
+      },
+      "id": "3a57c4f0-c7a5-54b4-b1bb-3e11907d9221",
+      "name": "Shape audit rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<YOUR_GOOGLE_SHEET_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "PageSpeed GEO",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "dce6e468-3b57-5f84-bbc0-fb3d61c6a60a",
+      "name": "Google Sheets – append rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 (select after import)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One Slack message for the weekly report (reads the shaped rows, not the Sheets output).\nconst rows = $('Shape audit rows').all().map(function (i) { return i.json; });\nif (rows.length === 0) {\n  return [];\n}\n\nconst byUrl = {};\nlet totalPerf = 0;\nlet perfCount = 0;\nlet lowCount = 0;\nlet blockedCount = 0;\n\nrows.forEach(function (r) {\n  if (!byUrl[r.url]) { byUrl[r.url] = []; }\n  byUrl[r.url].push(r);\n  if (typeof r.performance === 'number') {\n    totalPerf += r.performance;\n    perfCount += 1;\n    if (r.performance < 50) { lowCount += 1; }\n  }\n  if (r.ai_bots_blocked) { blockedCount += 1; }\n});\n\nconst lines = [];\nObject.keys(byUrl).forEach(function (url) {\n  byUrl[url].forEach(function (r) {\n    const perf = r.performance === '' ? 'n/a' : r.performance;\n    const lcp = r.lcp_ms === '' ? 'n/a' : r.lcp_ms + ' ms';\n    const cls = r.cls === '' ? 'n/a' : r.cls;\n    const geo = r.geo_score === '' ? 'n/a' : r.geo_score + ' (' + r.geo_grade + ')';\n    let line = '• ' + url + ' [' + r.strategy + '] perf ' + perf + ' · LCP ' + lcp + ' · CLS ' + cls + ' · GEO ' + geo;\n    if (r.ai_bots_blocked) { line += ' · AI bots blocked: ' + r.ai_bots_blocked; }\n    if (r.changed === 'no') { line += ' · unchanged'; }\n    lines.push(line);\n  });\n});\n\nconst avg = perfCount ? Math.round(totalPerf / perfCount) : null;\nconst headline = '*Weekly PageSpeed + GEO audit* — ' + rows.length + ' row(s), ' + Object.keys(byUrl).length + ' URL(s)';\nconst stats = 'Avg performance: ' + (avg === null ? 'n/a' : avg) + (lowCount ? ' · ' + lowCount + ' row(s) below 50' : '') + (blockedCount ? ' · AI crawler blocks on ' + blockedCount + ' row(s)' : '');\n\nreturn [{ json: { rowCount: rows.length, slackText: headline + '\\n' + stats + '\\n\\n' + lines.join('\\n') } }];"
+      },
+      "id": "4c15f4e3-79f4-5cc4-a437-0c7c4e3494cd",
+      "name": "Build Slack summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<SLACK_WEBHOOK_URL>",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "6a147a2e-a3ce-50b0-8cb5-83d13ff5820e",
+      "name": "Slack report – Incoming Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly trigger – Mon 08:00": {
+      "main": [
+        [
+          {
+            "node": "Apify – PageSpeed + GEO audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify – PageSpeed + GEO audit": {
+      "main": [
+        [
+          {
+            "node": "Shape audit rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape audit rows": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets – append rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets – append rows": {
+      "main": [
+        [
+          {
+            "node": "Build Slack summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Slack summary": {
+      "main": [
+        [
+          {
+            "node": "Slack report – Incoming Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a0c61721-86b6-5ad3-894e-c985e03bc65e",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "apify-factratio": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@apify/actors-mcp-server",
+        "--tools",
+        "factratio/wayback-machine-cdx-scraper,factratio/pagespeed-cwv-geo-audit,factratio/ats-jobs-api,factratio/public-tenders-aggregator,factratio/image-converter-compressor"
+      ],
+      "env": {
+        "APIFY_TOKEN": "<APIFY_TOKEN>"
+      }
+    }
+  }
+}

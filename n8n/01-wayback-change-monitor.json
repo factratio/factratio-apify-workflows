@@ -1,0 +1,192 @@
+{
+  "name": "01 · Wayback Machine change monitor (weekly)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 01 · Wayback Machine change monitor (weekly)\n\n1. Edit the `urls` array in **Apify – Wayback CDX scan** (prefilled: example.com + wikipedia.org).\n2. Replace `<APIFY_API_TOKEN>` in the `token` query parameter with your Apify API token (or swap it for an HTTP Query Auth credential).\n3. Paste your Slack Incoming Webhook URL into **Slack alert**, and/or pick a Gmail credential + recipient in **Email alert** (delete the one you don't use).\n\n**How it works** — every Monday 09:00 (n8n instance timezone) it pulls the **3 most recent unique-content snapshots** per URL (`collapse: digest`, `snapshotSelection: latest`, HTTP 200 HTML only, `includeContent: true`). Each snapshot carries `changedFromPrevious` (text diff against the previous capture of the same page). The Code node keeps captures from the **last 7 days** whose `changedFromPrevious` is `true`, so you get an alert only when a new content version appeared this week.\n\n**Cost** — $0.0020 per `snapshot` + $0.0040 per `snapshot-content` = $0.006 per enriched capture. At most 3 captures per URL: 1 URL = $0.018/week, 2 URLs = **$0.036/week**. 0 changed rows = no message.\n",
+        "height": 380,
+        "width": 560
+      },
+      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
+      "name": "Sticky – Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "b8481e0a-e5ec-5310-960f-a1d1f58c2ea8",
+      "name": "Weekly trigger – Mon 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/ecnF7C7UA1N7Rwq8L/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "<APIFY_API_TOKEN>"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: ['https://example.com/', 'https://www.wikipedia.org/'], statusCodes: ['200'], mimeTypes: ['text/html'], collapse: 'digest', snapshotSelection: 'latest', limit: 3, includeContent: true }) }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "6d612f46-74ce-5d79-aaeb-a387cfe6f6bd",
+      "name": "Apify – Wayback CDX scan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keeps Wayback captures from the last 7 days whose text differs from the previous capture.\n// Input: one item per snapshot row returned by the Actor (includeContent: true).\nconst weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;\n\nconst rows = $input.all()\n  .map(function (i) { return i.json; })\n  .filter(function (r) { return r && r.capturedAt; });\n\nconst recent = rows\n  .filter(function (r) { return Date.parse(r.capturedAt) >= weekAgo; })\n  .sort(function (a, b) { return String(b.capturedAt).localeCompare(String(a.capturedAt)); });\n\nconst changed = recent.filter(function (r) { return r.changedFromPrevious === true; });\n\nif (changed.length === 0) {\n  return []; // nothing changed -> the Slack / Email nodes do not run\n}\n\nfunction esc(s) {\n  return String(s === null || s === undefined ? '' : s).replace(/[&<>\"]/g, function (c) {\n    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c];\n  });\n}\n\nfunction pct(v) {\n  return (typeof v === 'number') ? (v * 100).toFixed(1) + '%' : 'n/a';\n}\n\nconst lines = changed.map(function (r) {\n  const preview = String(r.changePreview || '').replace(/\\s+/g, ' ').slice(0, 200);\n  return [\n    '• ' + (r.contentTitle || r.url),\n    '  ' + r.url,\n    '  captured ' + r.capturedAt + ' · similarity ' + pct(r.textSimilarity) + ' · +' + (r.addedChars || 0) + ' / -' + (r.removedChars || 0) + ' chars',\n    '  ' + r.archiveUrl,\n    preview ? '  New text: ' + preview : ''\n  ].filter(Boolean).join('\\n');\n});\n\nconst slackText = '*Wayback: ' + changed.length + ' page' + (changed.length === 1 ? '' : 's') + ' changed this week*\\n(' + recent.length + ' capture' + (recent.length === 1 ? '' : 's') + ' in the last 7 days checked)\\n\\n' + lines.join('\\n');\n\nconst emailSubject = '[Wayback] ' + changed.length + ' page' + (changed.length === 1 ? '' : 's') + ' changed this week';\n\nconst emailHtml = '<p><b>' + changed.length + '</b> archived page(s) changed in the last 7 days (' + recent.length + ' captures checked).</p><ul>' +\n  changed.map(function (r) {\n    const preview = String(r.changePreview || '').replace(/\\s+/g, ' ').slice(0, 300);\n    return '<li><b>' + esc(r.contentTitle || r.url) + '</b><br>' + esc(r.url) +\n      '<br>captured ' + esc(r.capturedAt) + ' · similarity ' + pct(r.textSimilarity) +\n      ' · +' + (r.addedChars || 0) + ' / -' + (r.removedChars || 0) + ' chars' +\n      '<br><a href=\"' + esc(r.archiveUrl) + '\">Open archived snapshot</a>' +\n      (preview ? '<br><i>' + esc(preview) + '</i>' : '') + '</li>';\n  }).join('') + '</ul>';\n\nreturn [{\n  json: {\n    changedCount: changed.length,\n    checkedRecent: recent.length,\n    changes: changed.map(function (r) {\n      return {\n        url: r.url,\n        capturedAt: r.capturedAt,\n        archiveUrl: r.archiveUrl,\n        textSimilarity: r.textSimilarity,\n        addedChars: r.addedChars,\n        removedChars: r.removedChars,\n        changePreview: String(r.changePreview || '').slice(0, 300)\n      };\n    }),\n    slackText: slackText,\n    emailSubject: emailSubject,\n    emailHtml: emailHtml\n  }\n}];"
+      },
+      "id": "804008d3-5e1c-5e2d-9f2e-db4d88c66ffe",
+      "name": "Keep changed captures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<SLACK_WEBHOOK_URL>",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "ab31fdaf-72b4-52cd-8001-56bbc6d0c97d",
+      "name": "Slack alert – Incoming Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "<YOUR_EMAIL@example.com>",
+        "subject": "={{ $json.emailSubject }}",
+        "emailType": "html",
+        "message": "={{ $json.emailHtml }}",
+        "options": {}
+      },
+      "id": "de7e26be-479b-5f79-a274-f27fda6d26df",
+      "name": "Email alert – Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        700,
+        100
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account (select after import)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekly trigger – Mon 09:00": {
+      "main": [
+        [
+          {
+            "node": "Apify – Wayback CDX scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify – Wayback CDX scan": {
+      "main": [
+        [
+          {
+            "node": "Keep changed captures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep changed captures": {
+      "main": [
+        [
+          {
+            "node": "Slack alert – Incoming Webhook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email alert – Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "35368f28-bd46-580b-b0cb-da87853580c2",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

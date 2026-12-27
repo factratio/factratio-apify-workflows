@@ -1,0 +1,186 @@
+{
+  "name": "03 · ATS Jobs – new postings alert (daily)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 03 · ATS Jobs — new postings alert (daily)\n\n1. Tune the JSON body of **Apify – ATS Jobs delta**: add `titleInclude` (e.g. `['engineer']`), `remoteOnly`, `locationInclude` to narrow it, or turn `useDefaultSeeds` off and list your own boards (`greenhouseTokens`, `leverCompanies`, `ashbyCompanies`, ...).\n2. Replace `<APIFY_API_TOKEN>` with your Apify API token.\n3. Paste your Slack Incoming Webhook URL into **Slack alert** and/or your endpoint URL into **Webhook POST** (delete the one you don't use).\n\n**How it works** — every day 08:00 it runs `factratio/ats-jobs-api` with `deltaOnly: true`. The Actor keeps the delivered `jobKey`s in the named key-value store `ats-jobs-daily-monitor`, returns only **new / updated** jobs and does not charge for unchanged ones. Set `includeClosed: true` to also get closed postings (changeStatus `closed`). Use a different `stateStoreName` for each separate monitor.\n\n**Cost** — $0.009 per delivered job (FREE tier); unchanged jobs are free. First run delivers up to `maxItems` (50 here = $0.45) because every job is new — lower `maxItems` or add `titleInclude` for a cheaper start. A full 148-board scan takes ~115 s, inside the 300 s sync limit.\n",
+        "height": 420,
+        "width": 620
+      },
+      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
+      "name": "Sticky – Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "336d6564-923c-5b7a-9bab-7f999eb6168a",
+      "name": "Daily trigger – 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/GY3aZbKRQ7WI5v58F/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "<APIFY_API_TOKEN>"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ useDefaultSeeds: true, deltaOnly: true, stateStoreName: 'ats-jobs-daily-monitor', titleInclude: [], remoteOnly: false, includeClosed: false, includeDescription: false, parseSalaryFromDescription: true, maxItems: 50, maxConcurrency: 4 }) }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "c44c68ec-3f0e-54aa-aee1-ae15146362d6",
+      "name": "Apify – ATS Jobs delta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Formats the jobs delivered by the ATS Jobs delta run (deltaOnly: true) into one Slack message + JSON payload.\nconst jobs = $input.all()\n  .map(function (i) { return i.json; })\n  .filter(function (j) { return j && j.jobKey && j.changeStatus !== 'closed'; });\n\nif (jobs.length === 0) {\n  return []; // no new / updated jobs -> no alert\n}\n\nfunction salary(j) {\n  const hasMin = j.salaryMin !== null && j.salaryMin !== undefined;\n  const hasMax = j.salaryMax !== null && j.salaryMax !== undefined;\n  if (hasMin || hasMax) {\n    const lo = hasMin ? String(Math.round(j.salaryMin)) : '';\n    const hi = hasMax ? String(Math.round(j.salaryMax)) : '';\n    const range = (lo && hi) ? lo + '–' + hi : String(lo || hi);\n    return range + ' ' + (j.salaryCurrency || '') + (j.salaryPeriod ? '/' + j.salaryPeriod : '');\n  }\n  return j.salaryText ? String(j.salaryText).slice(0, 100) : '';\n}\n\nconst shown = jobs.slice(0, 20).map(function (j) {\n  const meta = [j.company || j.ats, j.location || (j.remote ? 'Remote' : '')].filter(Boolean).join(' · ');\n  const tags = [j.changeStatus, j.seniority, salary(j)].filter(Boolean).join(' · ');\n  return '• *' + j.title + '* — ' + meta + '\\n  ' + tags + '\\n  ' + (j.applyUrl || j.jobUrl || '');\n});\n\nconst more = jobs.length > 20 ? '\\n…and ' + (jobs.length - 20) + ' more (open the run dataset in Apify Console)' : '';\nconst slackText = '*ATS Jobs: ' + jobs.length + ' new posting' + (jobs.length === 1 ? '' : 's') + '*\\n\\n' + shown.join('\\n') + more;\n\nconst payload = {\n  source: 'factratio/ats-jobs-api',\n  count: jobs.length,\n  jobs: jobs.slice(0, 50).map(function (j) {\n    return {\n      jobKey: j.jobKey,\n      changeStatus: j.changeStatus,\n      title: j.title,\n      company: j.company,\n      ats: j.ats,\n      location: j.location || null,\n      remote: j.remote === true,\n      seniority: j.seniority || null,\n      salaryMin: (j.salaryMin === undefined) ? null : j.salaryMin,\n      salaryMax: (j.salaryMax === undefined) ? null : j.salaryMax,\n      salaryCurrency: j.salaryCurrency || null,\n      salaryPeriod: j.salaryPeriod || null,\n      applyUrl: j.applyUrl || j.jobUrl || null,\n      publishedAt: j.publishedAt || null\n    };\n  })\n};\n\nreturn [{ json: { jobCount: jobs.length, slackText: slackText, payload: payload } }];"
+      },
+      "id": "4d0da2cc-a717-586a-8e04-64a44d2427f4",
+      "name": "Format new jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<SLACK_WEBHOOK_URL>",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.slackText }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "ab31fdaf-72b4-52cd-8001-56bbc6d0c97d",
+      "name": "Slack alert – Incoming Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<YOUR_WEBHOOK_URL>",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "295db8bb-3c56-51b6-bc6e-5323ce242f1f",
+      "name": "Webhook POST – your endpoint",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Daily trigger – 08:00": {
+      "main": [
+        [
+          {
+            "node": "Apify – ATS Jobs delta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify – ATS Jobs delta": {
+      "main": [
+        [
+          {
+            "node": "Format new jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format new jobs": {
+      "main": [
+        [
+          {
+            "node": "Slack alert – Incoming Webhook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Webhook POST – your endpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d9aeccab-add2-513f-84e7-08d6b4aebfc1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

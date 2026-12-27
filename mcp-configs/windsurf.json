@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "apify-factratio": {
+      "serverUrl": "https://mcp.apify.com?tools=factratio/wayback-machine-cdx-scraper,factratio/pagespeed-cwv-geo-audit,factratio/ats-jobs-api,factratio/public-tenders-aggregator,factratio/image-converter-compressor",
+      "headers": {
+        "Authorization": "Bearer <APIFY_TOKEN>"
+      }
+    }
+  }
+}
