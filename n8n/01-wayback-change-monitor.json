@@ -1,21 +1,6 @@
 {
-  "name": "01 · Wayback Machine change monitor (weekly)",
+  "name": "Website change monitor with Wayback Machine, Slack and Gmail",
   "nodes": [
-    {
-      "parameters": {
-        "content": "## 01 · Wayback Machine change monitor (weekly)\n\n1. Edit the `urls` array in **Apify – Wayback CDX scan** (prefilled: example.com + wikipedia.org).\n2. Replace `<APIFY_API_TOKEN>` in the `token` query parameter with your Apify API token (or swap it for an HTTP Query Auth credential).\n3. Paste your Slack Incoming Webhook URL into **Slack alert**, and/or pick a Gmail credential + recipient in **Email alert** (delete the one you don't use).\n\n**How it works** — every Monday 09:00 (n8n instance timezone) it pulls the **3 most recent unique-content snapshots** per URL (`collapse: digest`, `snapshotSelection: latest`, HTTP 200 HTML only, `includeContent: true`). Each snapshot carries `changedFromPrevious` (text diff against the previous capture of the same page). The Code node keeps captures from the **last 7 days** whose `changedFromPrevious` is `true`, so you get an alert only when a new content version appeared this week.\n\n**Cost** — $0.0020 per `snapshot` + $0.0040 per `snapshot-content` = $0.006 per enriched capture. At most 3 captures per URL: 1 URL = $0.018/week, 2 URLs = **$0.036/week**. 0 changed rows = no message.\n",
-        "height": 380,
-        "width": 560
-      },
-      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
-      "name": "Sticky – Setup",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -700,
-        -420
-      ]
-    },
     {
       "parameters": {
         "rule": {
@@ -44,13 +29,11 @@
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/ecnF7C7UA1N7Rwq8L/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            {
-              "name": "token",
-              "value": "<APIFY_API_TOKEN>"
-            },
             {
               "name": "clean",
               "value": "true"
@@ -137,6 +120,70 @@
           "name": "Gmail account (select after import)"
         }
       }
+    },
+    {
+      "parameters": {
+        "content": "## Website change monitor with Wayback Machine\n\nWeekly alert when a page's published content actually changes. Every Monday 09:00 it compares the latest Wayback Machine snapshots of your URLs and sends Slack and/or Gmail only for pages whose text changed in the last 7 days. A quiet week sends nothing.\n\n### How it works\n1. The trigger runs weekly, Monday 09:00 (n8n timezone).\n2. **Apify – Wayback CDX scan** calls the factratio Wayback CDX Actor: the 3 most recent content-unique HTTP 200 HTML snapshots per URL, with page text and a diff against the previous capture (`changedFromPrevious`).\n3. **Keep changed captures** keeps only captures from the last 7 days whose text changed, and builds the alert text.\n4. **Slack alert** and **Email alert** send the digest. Delete the output you do not use. No changed page, no message.\nLimitation: an edit that is reverted between two captures is not seen. The Actor is pay per event.\n\n### Setup\n- **Apify token**: create an HTTP Query Auth credential with the query parameter name `token` and your Apify API token as value (Apify Console -> Settings -> API & Integrations), then select it in **Apify – Wayback CDX scan**.\n- Edit the `urls` array in that node's JSON body (two example URLs are prefilled).\n- Paste your Slack Incoming Webhook URL into **Slack alert**, or connect Gmail and set the recipient in **Email alert**.\n- Execute the workflow once manually and check the output.\n\n### Customization\n- Cost: $0.006 per enriched capture, at most 3 captures per URL, so $0.018 per URL per week.\n- Add 404 or 410 to `statusCodes` to watch for removed pages.\n- Lower `limit` to 1 if you only need the newest snapshot.",
+        "height": 980,
+        "width": 540,
+        "color": 1
+      },
+      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Collect snapshots\nRuns weekly and pulls the latest content-unique Wayback snapshots for each URL. The Code node keeps captures from the last 7 days whose text differs from the previous capture.",
+        "height": 430,
+        "width": 760,
+        "color": 7
+      },
+      "id": "04b3d361-a44e-51a3-88ae-2e6ed2d73ab3",
+      "name": "Section – Collect snapshots",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -150,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Alert\nSends one digest to Slack and/or Gmail. Delete the output you do not use. When nothing changed the Code node returns no items, so no message is sent.",
+        "height": 430,
+        "width": 420,
+        "color": 7
+      },
+      "id": "e450cd97-3112-546f-8170-e0c40559755c",
+      "name": "Section – Alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Edit before running\nReplace the two example URLs in the JSON body and select your Apify token in the Query Auth credential (name: `token`).",
+        "height": 140,
+        "width": 360,
+        "color": 3
+      },
+      "id": "6551f60a-ed4c-5b8d-bb3b-473c10460322",
+      "name": "Warning – Edit before running",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        150,
+        210
+      ]
     }
   ],
   "connections": {

@@ -61,7 +61,7 @@ type, and the notice URL.
 - Expected call: tool input `{"sources":["sam","ted","uk"],"keywords":["cleaning services","janitorial"],"countries":["US","GB","DE","FR"],"postedWithinDays":2,"deadlineWithinDays":30,"opportunitiesOnly":true,"maxItems":15}` → `get-dataset-items`
 - Estimated cost: up to 15 notices × $0.0027 = **$0.041**.
 - **Recurring monitoring**: add `"deltaOnly": true, "stateStoreName": "mcp-tenders-cleaning"` → charged only for new/changed notices.
-- Note: as of 2026-12-27, Actor #4 is public (Store page HTTP 200) but Store search indexing is still pending (`isListed` null), so it may not show up in `search-actors` results. Load it directly with its dedicated URL (`?tools=factratio/public-tenders-aggregator`).
+- Note: as of 2026-12-28, Actor #4 is public and listed in Apify Store search (`isListed: true`), so it is reachable by Store URL, Actor ID or MCP URL. You can also load it directly with its dedicated URL (`?tools=factratio/public-tenders-aggregator`).
 
 ## Actor #5 · Image Converter & Compressor — `factratio--image-converter-compressor`
 

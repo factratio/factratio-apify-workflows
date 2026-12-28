@@ -11,12 +11,12 @@ Sources checked: `docs.apify.com/integrations/make`, `apps.make.com/apify` (Upda
 |---|---|---|---|---|---:|---|
 | 1 | `wayback-machine-cdx-scraper` | `ecnF7C7UA1N7Rwq8L` | public · listed (v0.1.4) | `snapshot` / `snapshot-content` | $0.0020 / $0.0040 | example 1 URL, 25 rows **8.2 s** |
 | 2 | `pagespeed-cwv-geo-audit` | `OcjxJSj1YXGhbAMAB` | public · listed (v0.1.5) | `audit` (per URL, mobile + desktop included) | $0.0036 | 1 URL, 2 rows **10.4 s** |
-| 3 | `ats-jobs-api` | `GY3aZbKRQ7WI5v58F` | public · Store search indexing pending (v0.2.4) | `job` | $0.0090 | full 148-seed-board scan **~112 s** · a few boards take seconds |
-| 4 | `public-tenders-aggregator` | `iBidoLiKY78FmaCuc` | public · Store search indexing pending (v0.1.2) | `notice` | $0.0027 | default run **8.6 s** |
+| 3 | `ats-jobs-api` | `GY3aZbKRQ7WI5v58F` | public · listed (v0.2.4) | `job` | $0.0090 | full 148-seed-board scan **~112 s** · a few boards take seconds |
+| 4 | `public-tenders-aggregator` | `iBidoLiKY78FmaCuc` | public · listed (v0.1.2) | `notice` | $0.0027 | default run **8.6 s** |
 | 5 | `image-converter-compressor` | `mR4OyGenxCTnLFPOy` | public · listed (v0.1.4) | `image` | $0.0018 | 2 icons 4.7 s · 10 MB / 24 MP × 10 images ~12–15 s (2048 MB) |
 | — | shared by all | — | — | `apify-actor-start` | $0.00005 | — |
 
-> As of 2026-12-27 all five are public (Store pages HTTP 200). Actor #3 `ats-jobs-api` (v0.2.4 — 13 ATS · 148 verified boards · automatic tags · `closed` detection) and Actor #4 `public-tenders-aggregator` (v0.1.2) are public, but Store search indexing is still pending (`isListed` null), so they may not show up in `search-actors` results — attach them by typing the Actor ID directly or by Store URL. Actor #5 is v0.1.4 (defaults: input **10 MB / 24 MP / 2048 MB**).
+> As of 2026-12-28 all five are public and listed in Apify Store search (`isListed: true`). Actor #3 `ats-jobs-api` (v0.2.4 — 13 ATS · 148 verified boards · automatic tags · `closed` detection) and Actor #4 `public-tenders-aggregator` (v0.1.2) can be attached by Store URL, Actor ID or `search-actors`. Actor #5 is v0.1.4 (defaults: input **10 MB / 24 MP / 2048 MB**).
 
 ---
 
@@ -192,7 +192,7 @@ Note: Make's **synchronous** limit (120 s) applies only to Pattern A. Pattern B 
 
 ## 5. Actor #4 — Government Tenders Aggregator (`iBidoLiKY78FmaCuc`)
 
-**Recommended**: daily · `deltaOnly: true` · Pattern A (default run measured at 8.6 s). Store page is public (2026-12-27) · Store search indexing pending (`isListed` null) — type the Actor ID directly.
+**Recommended**: daily · `deltaOnly: true` · Pattern A (default run measured at 8.6 s). Store page is public and listed in Store search (2026-12-28) — attach it by Store URL, Actor ID or `search-actors`.
 
 **Input JSON**
 ```json

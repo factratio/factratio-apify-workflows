@@ -1,21 +1,6 @@
 {
-  "name": "03 · ATS Jobs – new postings alert (daily)",
+  "name": "Daily new ATS job postings alert with Apify, Slack and a webhook",
   "nodes": [
-    {
-      "parameters": {
-        "content": "## 03 · ATS Jobs — new postings alert (daily)\n\n1. Tune the JSON body of **Apify – ATS Jobs delta**: add `titleInclude` (e.g. `['engineer']`), `remoteOnly`, `locationInclude` to narrow it, or turn `useDefaultSeeds` off and list your own boards (`greenhouseTokens`, `leverCompanies`, `ashbyCompanies`, ...).\n2. Replace `<APIFY_API_TOKEN>` with your Apify API token.\n3. Paste your Slack Incoming Webhook URL into **Slack alert** and/or your endpoint URL into **Webhook POST** (delete the one you don't use).\n\n**How it works** — every day 08:00 it runs `factratio/ats-jobs-api` with `deltaOnly: true`. The Actor keeps the delivered `jobKey`s in the named key-value store `ats-jobs-daily-monitor`, returns only **new / updated** jobs and does not charge for unchanged ones. Set `includeClosed: true` to also get closed postings (changeStatus `closed`). Use a different `stateStoreName` for each separate monitor.\n\n**Cost** — $0.009 per delivered job (FREE tier); unchanged jobs are free. First run delivers up to `maxItems` (50 here = $0.45) because every job is new — lower `maxItems` or add `titleInclude` for a cheaper start. A full 148-board scan takes ~115 s, inside the 300 s sync limit.\n",
-        "height": 420,
-        "width": 620
-      },
-      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
-      "name": "Sticky – Setup",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -700,
-        -440
-      ]
-    },
     {
       "parameters": {
         "rule": {
@@ -41,13 +26,11 @@
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/GY3aZbKRQ7WI5v58F/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            {
-              "name": "token",
-              "value": "<APIFY_API_TOKEN>"
-            },
             {
               "name": "clean",
               "value": "true"
@@ -130,6 +113,70 @@
       "position": [
         700,
         100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Daily new ATS job postings alert\n\nEvery morning this workflow checks 148 job boards across 13 ATS platforms and reports only the jobs that are new or changed since the last run. Recruiters get fresh openings; sales teams see who is hiring.\n\n### How it works\n1. The trigger runs daily at 08:00 (n8n timezone).\n2. **Apify – ATS Jobs delta** calls the factratio ATS Jobs Actor with `deltaOnly: true`. The Actor keeps delivered job keys in the key-value store `ats-jobs-daily-monitor`, returns only new or updated jobs, and does not charge for unchanged ones.\n3. **Format new jobs** builds a Slack message and a JSON payload from those jobs. Closed postings are left out.\n4. **Slack alert** posts the digest and **Webhook POST** sends the payload to your own endpoint. Delete the output you do not use. No new jobs, no message.\nA full 148-board scan takes about 115 seconds (300 s sync limit).\n\n### Setup\n- **Apify token**: create an HTTP Query Auth credential with the query parameter name `token` and your Apify API token as value, then select it in **Apify – ATS Jobs delta**.\n- Tune that node's JSON body: add `titleInclude` (e.g. `[\"engineer\"]`), `remoteOnly` or `locationInclude` to narrow it, or turn `useDefaultSeeds` off and list your own boards (`greenhouseTokens`, `leverCompanies`, `ashbyCompanies`).\n- Keep the same `stateStoreName` for this monitor. Use a different name for each additional monitor.\n- Paste your Slack webhook URL into **Slack alert** and/or your endpoint URL into **Webhook POST**.\n\n### Customization\n- Cost: $0.009 per delivered job. The first run treats every job as new (50 here is about $0.45), so start with a title filter or lower `maxItems`.\n- Set `includeClosed` to true to also receive closed postings.\n- Switch `useDefaultSeeds` off to watch only the companies you choose.",
+        "height": 980,
+        "width": 540,
+        "color": 1
+      },
+      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Fetch the delta\nRuns daily and calls the Actor with deltaOnly: true. Only jobs that are new or changed since the previous run come back; unchanged jobs cost nothing.",
+        "height": 430,
+        "width": 760,
+        "color": 7
+      },
+      "id": "016dc2ff-a559-5d65-bc9d-827a400023f8",
+      "name": "Section – Fetch the delta",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -150,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Notify\nPosts a Slack digest and sends a JSON payload to your webhook. Delete the output you do not use. No new jobs means no message.",
+        "height": 500,
+        "width": 420,
+        "color": 7
+      },
+      "id": "952d539f-83b0-5e93-8ecf-e74d78383a2d",
+      "name": "Section – Notify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        630,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## First run is charged\nEvery job counts as new (up to maxItems = 50, about $0.45). Select your Apify token credential and add a titleInclude filter or lower maxItems before activating.",
+        "height": 150,
+        "width": 380,
+        "color": 3
+      },
+      "id": "9c25b81e-24d0-5dfe-ae9a-6775e0ce5043",
+      "name": "Warning – First run cost",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        150,
+        210
       ]
     }
   ],

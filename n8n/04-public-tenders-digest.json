@@ -1,0 +1,323 @@
+{
+  "name": "Daily government tender opportunities with Apify, Google Sheets and Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "074432c5-288b-5577-97a0-0c3c1a5404a7",
+      "name": "Daily trigger – 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/iBidoLiKY78FmaCuc/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sources: ['sam', 'ted', 'uk'], keywords: [], countries: [], postedWithinDays: 3, opportunitiesOnly: true, deltaOnly: true, stateStoreName: 'public-tenders-daily-monitor', includeDescription: false, maxItems: 50 }) }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "45909139-d878-59cb-b3be-38dd2e3c8d74",
+      "name": "Apify – Public Tenders delta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flattens the tender notices delivered by the Public Tenders delta run into spreadsheet-friendly rows.\n// Column names below = header row of the Google Sheet (\"Tenders\").\nconst items = $input.all()\n  .map(function (i) { return i.json; })\n  .filter(function (r) { return r && r.noticeId && r.title; });\n\nif (items.length === 0) {\n  return []; // no new tenders -> nothing to log\n}\n\nfunction num(v) { return (v === null || v === undefined) ? '' : v; }\nfunction day(v) {\n  if (!v) { return ''; }\n  const s = String(v);\n  return s.length >= 10 ? s.slice(0, 10) : s;\n}\n\nconst out = items.map(function (r) {\n  return {\n    json: {\n      date: day(r.postedDate),\n      source: r.source || '',\n      country: r.country || '',\n      notice_type: r.noticeType || r.type || '',\n      title: r.title || '',\n      buyer: r.buyer || '',\n      deadline: day(r.deadline),\n      value: num(r.value),\n      currency: r.currency || '',\n      contact_email: r.contactEmail || '',\n      reference: r.reference || '',\n      url: r.url || '',\n      is_new: r.isNew === true ? 'yes' : 'no',\n      notice_id: (r.source || '') + ':' + (r.noticeId || '')\n    }\n  };\n});\n\nreturn out;"
+      },
+      "id": "7f33378a-e70c-5ceb-a140-a4a01cbae819",
+      "name": "Shape tender rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<YOUR_GOOGLE_SHEET_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tenders",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "7c00c87c-a81c-5301-91c8-ebdc18871346",
+      "name": "Google Sheets – append notices",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 (select after import)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "create",
+        "databaseId": {
+          "__rl": true,
+          "value": "<YOUR_NOTION_DATABASE_ID>",
+          "mode": "id"
+        },
+        "title": "={{ $json.title }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Source|rich_text",
+              "textContent": "={{ $json.source }}"
+            },
+            {
+              "key": "Buyer|rich_text",
+              "textContent": "={{ $json.buyer }}"
+            },
+            {
+              "key": "Country|rich_text",
+              "textContent": "={{ $json.country }}"
+            },
+            {
+              "key": "Deadline|rich_text",
+              "textContent": "={{ $json.deadline }}"
+            },
+            {
+              "key": "Value|rich_text",
+              "textContent": "={{ $json.value !== '' ? (String($json.value) + ($json.currency ? ' ' + $json.currency : '')) : '' }}"
+            },
+            {
+              "key": "Reference|rich_text",
+              "textContent": "={{ $json.reference }}"
+            },
+            {
+              "key": "Link|url",
+              "urlValue": "={{ $json.url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "440717d4-f971-5930-be7c-4815b8f4a6d3",
+      "name": "Notion – create tender page",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        0
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_WITH_NOTION_CREDENTIAL_ID",
+          "name": "Notion API (select after import)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Daily government tender opportunities\n\nEvery morning this workflow pulls newly published tenders from US SAM.gov, EU TED and UK Contracts Finder through one Apify Actor, logs them to Google Sheets and creates a Notion page for each. Bid teams see fresh opportunities the day they are posted.\n\n### How it works\n1. The trigger runs daily at 09:00 (n8n timezone).\n2. **Apify – Public Tenders delta** calls the factratio Public Tenders Actor with `deltaOnly: true`. The Actor remembers delivered notice IDs in the store `public-tenders-daily-monitor` and returns only new or changed notices.\n3. **Shape tender rows** flattens each notice into one row. **Google Sheets – append notices** appends them; **Notion – create tender page** adds one page per notice. Delete the output you do not use. No new tenders, no writes.\nRuns read the official feeds directly (no login or API key) and finish well under 30 seconds.\n\n### Setup\n- **Apify token**: create an HTTP Query Auth credential (query parameter name `token`, value = your Apify API token) and select it in **Apify – Public Tenders delta**.\n- Edit that node's JSON body: `keywords` (e.g. `[\"cleaning services\"]`), `countries`, `postedWithinDays` or `maxItems`. Keep the same `stateStoreName`.\n- **Google Sheets**: select your credential and spreadsheet; tab `Tenders` with the header row from the note below.\n- **Notion**: select your credential and database with the properties from the note below.\n\n### Customization\n- Cost: $0.0027 per delivered notice. The first run treats every matching notice as new (50 here ≈ $0.14) — add a keyword filter or lower `maxItems` first.\n- Set `opportunitiesOnly` to false to also receive award notices, or add `deadlineWithinDays: 30` for only bids still open.\n- Add `cpvCodes`, `naics`, `psc` or `minValue` to narrow by category or value.",
+        "height": 1000,
+        "width": 540,
+        "color": 1
+      },
+      "id": "bf91197e-6846-5c06-ae28-c6296ada96d6",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Fetch new tenders\nRuns daily and calls the Actor with deltaOnly: true. Only notices that are new or changed since the previous run come back; unchanged notices cost nothing.",
+        "height": 430,
+        "width": 760,
+        "color": 7
+      },
+      "id": "42483977-acb4-5b2a-b647-580d2ad0ea0c",
+      "name": "Section – Fetch new tenders",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -150,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Log to Sheets and Notion\nShapes one row per notice, appends the rows to Google Sheets and creates one page per notice in Notion. Delete the output you do not use. No new notices means no writes.",
+        "height": 430,
+        "width": 900,
+        "color": 7
+      },
+      "id": "2bc6232a-00af-5eec-a01c-50a66026a258",
+      "name": "Section – Log to Sheets and Notion",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Google Sheets headers\nThe first row must use these names: date, source, country, notice_type, title, buyer, deadline, value, currency, contact_email, reference, url, is_new, notice_id.",
+        "height": 240,
+        "width": 430,
+        "color": 7
+      },
+      "id": "598ebfc6-724f-5a11-b5f7-58868001c411",
+      "name": "Section – Sheet columns",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        210
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Notion database properties\nCreate a database with a title property plus Source, Buyer, Country, Deadline, Value and Reference (text) and Link (URL). The node maps these names exactly; rename them or remove the ones you do not need.",
+        "height": 240,
+        "width": 420,
+        "color": 7
+      },
+      "id": "f4424ce0-dcd9-5686-b0b7-8fe806c91097",
+      "name": "Section – Notion database",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        210
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## First run is charged\nEvery matching notice counts as new (up to maxItems = 50, about $0.14). Select your Apify token credential and add a keywords filter or lower maxItems before activating.",
+        "height": 150,
+        "width": 380,
+        "color": 3
+      },
+      "id": "c226c82e-91ed-5b25-9591-3da8fc429b5e",
+      "name": "Warning – First run cost",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        150,
+        210
+      ]
+    }
+  ],
+  "connections": {
+    "Daily trigger – 09:00": {
+      "main": [
+        [
+          {
+            "node": "Apify – Public Tenders delta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify – Public Tenders delta": {
+      "main": [
+        [
+          {
+            "node": "Shape tender rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape tender rows": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets – append notices",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notion – create tender page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "8949cd22-10f0-58bb-86b9-4ad688be61f4",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

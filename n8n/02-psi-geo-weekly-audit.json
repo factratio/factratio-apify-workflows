@@ -1,21 +1,6 @@
 {
-  "name": "02 · PageSpeed + GEO weekly audit",
+  "name": "Weekly PageSpeed, Core Web Vitals and GEO audit with Apify, Google Sheets and Slack",
   "nodes": [
-    {
-      "parameters": {
-        "content": "## 02 · PageSpeed + GEO weekly audit\n\n1. Edit the `urls` array in **Apify – PageSpeed + GEO audit** (prefilled: example.com). For bulk audits add `sitemapUrl` and raise `maxUrls`.\n2. Replace `<APIFY_API_TOKEN>` with your Apify API token.\n3. Connect **Google Sheets** (pick your credential, sheet ID and the sheet tab name) — the header row must contain the column names emitted by **Shape audit rows**: date, url, strategy, psi_status, performance, accessibility, best_practices, seo, lcp_ms, cls, tbt_ms, crux_rating, crux_lcp_p75_ms, geo_score, geo_grade, ai_bots_blocked, llms_txt, top_issues, changed, performance_delta, charged.\n4. Paste your Slack Incoming Webhook URL into **Slack report**.\n\n**How it works** — every Monday 08:00 it audits each URL for mobile + desktop (one `audit` event per URL, both strategies included), appends the rows to Google Sheets, then posts one Slack summary.\n\n**Cost** — $0.0036 per URL (PageSpeed + CrUX + GEO + diff in one event). 10 URLs = **$0.036 per week**; 50 URLs = $0.18. PageSpeed-failed rows are not charged. 1 URL takes ~5-10 s; keep `maxUrls` <= 20 for the 300 s sync limit.\n",
-        "height": 420,
-        "width": 600
-      },
-      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
-      "name": "Sticky – Setup",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -700,
-        -440
-      ]
-    },
     {
       "parameters": {
         "rule": {
@@ -44,13 +29,11 @@
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/OcjxJSj1YXGhbAMAB/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
-            {
-              "name": "token",
-              "value": "<APIFY_API_TOKEN>"
-            },
             {
               "name": "clean",
               "value": "true"
@@ -165,6 +148,86 @@
       "position": [
         1200,
         0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Weekly PageSpeed, Core Web Vitals and GEO audit\n\nEvery Monday 08:00 this workflow audits your URLs for mobile and desktop, logs one row per URL and strategy to Google Sheets, and posts one Slack summary. Each row records whether scores moved since the previous audit, so regressions show up in the same sheet.\n\n### How it works\n1. The trigger runs weekly, Monday 08:00 (n8n timezone).\n2. **Apify – PageSpeed + GEO audit** calls the factratio PageSpeed + GEO Actor for each URL: PageSpeed Insights lab scores, CrUX field data, Core Web Vitals, AI-crawler (GEO) readiness and llms.txt, with a diff against the last audit. `maxChargeUsd` 1 caps the spend per run.\n3. **Shape audit rows** flattens the result into one row per URL and strategy. **Google Sheets – append rows** appends them.\n4. **Build Slack summary** totals the rows and **Slack report** posts the summary.\nLimitation: about 5 to 10 seconds per URL; keep `maxUrls` at 20 or less inside the 300 second synchronous limit.\n\n### Setup\n- **Apify token**: create an HTTP Query Auth credential with the query parameter name `token` and your Apify API token as value, then select it in **Apify – PageSpeed + GEO audit**.\n- Edit the `urls` array in that node's JSON body. For bulk runs add `sitemapUrl` and raise `maxUrls`.\n- **Google Sheets**: select your credential, spreadsheet and tab. The header row must match the columns listed in the note under that node.\n- Paste your Slack webhook URL into **Slack report**, then run once manually.\n\n### Customization\n- Cost: $0.0036 per URL per run (10 URLs = $0.036, 50 URLs = $0.18). Rows where PageSpeed failed are not charged.\n- Set `strategy` to mobile only, or turn `includeCrUX` or `includeGeo` off, for a cheaper run.",
+        "height": 980,
+        "width": 540,
+        "color": 1
+      },
+      "id": "1fce8b04-66b8-5642-b8b7-b8a43d44eb67",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Audit and log\nRuns weekly, audits each URL for mobile and desktop in one Apify call, shapes one row per URL and strategy, and appends the rows to Google Sheets.",
+        "height": 430,
+        "width": 1020,
+        "color": 7
+      },
+      "id": "29072e57-d4b3-54be-8c07-58f6527d4153",
+      "name": "Section – Audit and log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -150,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Google Sheets headers\nThe first row must use these names: date, url, strategy, psi_status, performance, accessibility, best_practices, seo, lcp_ms, cls, tbt_ms, crux_rating, crux_lcp_p75_ms, geo_score, geo_grade, ai_bots_blocked, llms_txt, top_issues, changed, performance_delta, charged.",
+        "height": 230,
+        "width": 460,
+        "color": 7
+      },
+      "id": "8c0272a3-e4ed-5547-99af-bae31785d0a3",
+      "name": "Section – Sheet columns",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        210
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Weekly summary\nBuilds one digest from the audited rows and posts it to Slack. Scores that dropped since the last audit are called out in the message.",
+        "height": 430,
+        "width": 560,
+        "color": 7
+      },
+      "id": "5fd9dc85-8d2b-5c08-9062-5843b2fd7c6c",
+      "name": "Section – Weekly summary",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        890,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Edit before running\nReplace the example URL in the JSON body and select your Apify token in the Query Auth credential (name: `token`).",
+        "height": 140,
+        "width": 360,
+        "color": 3
+      },
+      "id": "8326729d-383c-597b-a32c-a39931a6b44f",
+      "name": "Warning – Edit before running",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        150,
+        210
       ]
     }
   ],

@@ -3,6 +3,8 @@
 A set of config files that narrow Apify's official **hosted MCP server (`https://mcp.apify.com`)** to our five Actors as tools via the `tools` query parameter.
 Official docs checked: `docs.apify.com/mcp`, `docs.apify.com/integrations/claude-desktop`, `docs.apify.com/agents/quickstart` — as of **2026-12-27**.
 
+**Official MCP Registry:** this server is published as `io.github.factratio/apify-actors` v1.0.0 (active) — the registry remote URL is the all-five `https://mcp.apify.com/?tools=…` URL used in `generic-remote.json`. A 30-second copy-paste setup for Cursor, Claude Desktop and generic clients is at the top of the [main README](../README.md).
+
 ## Files
 
 | File | Client | Auth | Where to paste |
